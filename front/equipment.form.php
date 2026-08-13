@@ -2,37 +2,36 @@
 
 include ('../../../inc/includes.php');
 
-Session::checkRight('config', UPDATE);
+Session::checkLoginUser();
 
 $equipment = new PluginInterlabEquipment();
 
 if (isset($_POST['add'])) {
-
-    if (!empty($_FILES['image']['name'])) {
-
-        $uploadDir = GLPI_ROOT . "/files/_plugins/interlab/";
-
-        if (!file_exists($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
-
-        $fileName = time() . '_' . $_FILES['image']['name'];
-        move_uploaded_file($_FILES['image']['tmp_name'], $uploadDir . $fileName);
-
-        $_POST['image'] = $fileName;
-    }
-
-    if (!empty($_POST['new_unit'])) {
-        $_POST['unit_name'] = $_POST['new_unit'];
-    }
-
+    $equipment->check(-1, CREATE, $_POST);
+    
     $newID = $equipment->add($_POST);
+    Html::redirect(Toolbox::getItemTypeFormURL('PluginInterlabEquipment') . "?id=" . $newID);
 
-    Html::redirect("equipment.php?id={$newID}");
+} else if (isset($_POST['update'])) {
+    $equipment->check($_POST['id'], UPDATE);
+    
+    $equipment->update($_POST);
+    Html::back();
+
+} else if (isset($_POST['purge'])) {
+    $equipment->check($_POST['id'], PURGE);
+    $equipment->delete($_POST, 1);
+    $equipment->redirectToList();
+
+} else {
+    $id = (int)($_GET['id'] ?? 0);
+    if ($id > 0) { 
+        $equipment->check($id, READ); 
+    } else { 
+        $equipment->check(-1, CREATE); 
+    }
+
+    Html::header(PluginInterlabEquipment::getTypeName(1), $_SERVER['PHP_SELF'], "assets", "PluginInterlabEquipment");
+    $equipment->display(['id' => $id]);
+    Html::footer();
 }
-
-Html::header('Novo Equipamento', $_SERVER['PHP_SELF'], 'assets', 'plugininterlabmenu');
-
-$equipment->showForm(0);
-
-Html::footer();
